@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -32,6 +35,19 @@ jobs:
           if [ -f build.log ] && grep -q "error:" build.log; then
             echo "::error title=Compile errors::$(grep -E 'error:' build.log | sort -u | head -30 | awk '{printf "%s%%0A", $0}')"
           fi
+
+      - name: Combined ZIP
+        run: cd out && zip -q sideload-diagnostic-ipas-all.zip *.ipa validation.txt && ls -lh
+
+      - name: Publish release with individual download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="diag-run-${{ github.run_number }}"
+          gh release create "$TAG" out/*.ipa out/validation.txt out/sideload-diagnostic-ipas-all.zip \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Sideload diagnostics – run ${{ github.run_number }}" \
+            --notes "Unsigned diagnostic IPAs A–G. Install order and result table: see README. Static validation: validation.txt. Installation on Apple TV not yet tested."
 
       - name: Upload IPAs
         uses: actions/upload-artifact@v4
