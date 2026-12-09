@@ -1,0 +1,43 @@
+name: Build sideload diagnostic IPAs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure tvOS platform
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -q appletvos || xcodebuild -downloadPlatform tvOS
+
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Build, package and validate
+        run: bash scripts/package.sh
+
+      - name: Publish validation report
+        if: always()
+        run: |
+          if [ -f out/validation.txt ]; then
+            echo "::notice title=IPA validation::$(sed 's/%/%25/g' out/validation.txt | awk '{printf "%s%%0A", $0}')"
+          fi
+          if [ -f build.log ] && grep -q "error:" build.log; then
+            echo "::error title=Compile errors::$(grep -E 'error:' build.log | sort -u | head -30 | awk '{printf "%s%%0A", $0}')"
+          fi
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sideload-diagnostic-ipas
+          path: |
+            out/*.ipa
+            out/validation.txt
+          retention-days: 14

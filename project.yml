@@ -1,0 +1,105 @@
+# Minimal tvOS sideload diagnostic. Every app target shares ONE bundle ID, and the Top Shelf extension
+# uses one more, so the whole test matrix consumes at most 2 App IDs on a free Apple ID.
+name: SideloadDiag
+options:
+  bundleIdPrefix: com.optesol
+  deploymentTarget:
+    tvOS: "17.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "3"
+    TVOS_DEPLOYMENT_TARGET: "17.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_BITCODE: NO
+
+targets:
+  # Embedded dynamic framework (like VLCKit, but tiny)
+  DiagKit:
+    type: framework
+    platform: tvOS
+    sources: [DiagKit]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag.kit
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+
+  # Top Shelf app extension
+  TopShelf:
+    type: app-extension
+    platform: tvOS
+    sources: [TopShelf]
+    settings:
+      base:
+        PRODUCT_NAME: TopShelf
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag.topshelf
+        INFOPLIST_FILE: TopShelf/Info.plist
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: TVServices.framework
+
+  # Variant A / D: app only
+  DiagBase:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_NAME: SideloadDiag
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: VARIANT_BASE
+
+  # Variant B: app + embedded framework
+  DiagFramework:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_NAME: SideloadDiag
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: VARIANT_FRAMEWORK HAS_KIT
+    dependencies:
+      - target: DiagKit
+        embed: true
+
+  # Variant C: app + Top Shelf extension
+  DiagTopShelf:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_NAME: SideloadDiag
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: VARIANT_TOPSHELF
+    dependencies:
+      - target: TopShelf
+        embed: true
+
+  # Variants E / F: app + framework + Top Shelf (Orbrisa-like layout)
+  DiagFull:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_NAME: SideloadDiag
+        PRODUCT_BUNDLE_IDENTIFIER: com.optesol.sldiag
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: VARIANT_FULL HAS_KIT
+    dependencies:
+      - target: DiagKit
+        embed: true
+      - target: TopShelf
+        embed: true
